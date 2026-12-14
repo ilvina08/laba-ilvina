@@ -1,6 +1,7 @@
 """Реестр отгрузок: словарь записей + словари-индексы."""
 import json
 import os
+from models import DICTS, remove_reference
 
 
 class Registry:
@@ -70,3 +71,39 @@ class Registry:
 
     def all_ids(self):
         return set(self.records)
+    def remove_reference(self, name, value):
+        # Меню 8. Отказ с текстом причины при наличии ссылок.
+        if name not in DICTS:
+            raise KeyError(f"нет такого справочника: {name!r}")
+        used = []
+        if name == "products":
+            ids = self.by_product.get(value, set())
+            if ids:
+                used.append(f"by_product: {len(ids)} записей")
+        elif name == "statuses":
+            ids = self.by_status.get(value, set())
+            if ids:
+                used.append(f"by_status: {len(ids)} записей")
+        elif name == "transports":
+            count = sum(1 for r in self.records.values() if r["transport"] == value)
+            if count:
+                used.append(f"records: {count} записей (индекса нет)")
+        if used:
+            return False, "значение используется — " + "; ".join(used)
+        ok = remove_reference(name, value)  # models: диск, не индексы
+        return ok, "" if ok else "значения нет в справочнике"
+
+    def edit(self, shipment_id, **fields):
+        # Меню 9. Смена индексированного поля:
+        # _index_remove по старым значениям -> обновить поля -> _index_add по новым -> save.
+        rec = self.records.get(shipment_id)
+        if rec is None or not fields:
+            return rec is not None
+        self._index_remove(rec)  # старые значения
+        for k, v in fields.items():
+            rec[k] = v
+        self._index_add(rec)     # новые значения
+        self.save()
+        return True
+
+    

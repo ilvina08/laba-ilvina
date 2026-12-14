@@ -35,19 +35,27 @@ TRANSPORT = DICTS["transports"]
 DATE_FMT = "%Y-%m-%d"
 
 
-def add_reference(name, value):
-    """Пополнение справочника: значение в множество + сохранение на диск.
+def _save_dicts():
+    with open(DICT_PATH, "w", encoding="utf-8") as fh:
+        json.dump({k: sorted(v) for k, v in DICTS.items()},
+                  fh, ensure_ascii=False, indent=2)
 
-    Возвращает True, если значение действительно новое.
-    """
+def add_reference(name, value):
     if name not in DICTS:
         raise KeyError(f"нет такого справочника: {name!r}")
     if value in DICTS[name]:
         return False
     DICTS[name].add(value)
-    with open(DICT_PATH, "w", encoding="utf-8") as fh:
-        json.dump({k: sorted(v) for k, v in DICTS.items()},
-                  fh, ensure_ascii=False, indent=2)
+    _save_dicts()
+    return True
+
+def remove_reference(name, value):
+    if name not in DICTS:
+        raise KeyError(f"нет такого справочника: {name!r}")
+    if value not in DICTS[name]:
+        return False
+    DICTS[name].discard(value)
+    _save_dicts()
     return True
 
 
